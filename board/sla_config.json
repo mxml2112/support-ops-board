@@ -1,0 +1,26 @@
+{
+  "_comment": "Targets are in calendar minutes (24x7). first_response runs from ticket creation; next_update runs from the moment an update is owed.",
+  "targets": {
+    "incident": {
+      "P1": {"first_response_minutes": 15, "next_update_minutes": 60},
+      "P2": {"first_response_minutes": 30, "next_update_minutes": 120},
+      "P3": {"first_response_minutes": 240, "next_update_minutes": 1440},
+      "P4": {"first_response_minutes": 480, "next_update_minutes": 2880}
+    },
+    "service_request": {
+      "P1": {"first_response_minutes": 60, "next_update_minutes": 240},
+      "P2": {"first_response_minutes": 120, "next_update_minutes": 480},
+      "P3": {"first_response_minutes": 480, "next_update_minutes": 2880},
+      "P4": {"first_response_minutes": 1440, "next_update_minutes": 7200}
+    },
+    "question": {
+      "P1": {"first_response_minutes": 120, "next_update_minutes": 480},
+      "P2": {"first_response_minutes": 240, "next_update_minutes": 1440},
+      "P3": {"first_response_minutes": 480, "next_update_minutes": 2880},
+      "P4": {"first_response_minutes": 1440, "next_update_minutes": 7200}
+    }
+  },
+  "at_risk_fraction": 0.25,
+  "nudge_after_days": 3,
+  "close_after_nudge_days": 4
+}

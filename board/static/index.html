@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Ops Board</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8; --surface: #ffffff; --surface-2: #eef0f3; --border: #dcdfe5;
+    --text: #1c2129; --muted: #5d6675; --accent: #2f5bd8; --accent-text: #ffffff;
+    --ok: #1d7a46; --ok-bg: #e2f4e9; --risk: #9a5b00; --risk-bg: #fdefd2;
+    --bad: #b3261e; --bad-bg: #fbe3e1; --idle-bg: #e9ebef; --flag: #7a3fb8; --flag-bg: #f0e6fa;
+    --shadow: 0 1px 2px rgba(20, 25, 35, .06), 0 2px 8px rgba(20, 25, 35, .04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151a; --surface: #1b2027; --surface-2: #232932; --border: #2f3743;
+      --text: #e7eaef; --muted: #98a2b3; --accent: #7ea2ff; --accent-text: #0e1320;
+      --ok: #6fd69a; --ok-bg: #173324; --risk: #f2c063; --risk-bg: #3a2c10;
+      --bad: #ff8e85; --bad-bg: #42191a; --idle-bg: #2a313b; --flag: #c9a2f5; --flag-bg: #2f2140;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; background: var(--surface);
+    border-bottom: 1px solid var(--border); padding: 12px 20px;
+  }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
+  .asof { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  button, select, input {
+    font: inherit; color: var(--text); background: var(--surface);
+    border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px;
+  }
+  button { cursor: pointer; }
+  button:hover { background: var(--surface-2); }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  label { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+  .filters { margin-top: 10px; }
+  #status { min-height: 18px; font-size: 13px; color: var(--muted); margin: 8px 20px 0; }
+  #status.error { color: var(--bad); }
+  main {
+    display: grid; grid-template-columns: repeat(5, minmax(250px, 1fr));
+    gap: 14px; padding: 12px 20px 40px; align-items: start; overflow-x: auto;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .column { background: var(--surface-2); border-radius: 12px; padding: 10px; min-width: 0; }
+  .column.act_now { box-shadow: inset 0 3px 0 var(--accent); }
+  .column h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 4px 6px 10px; display: flex; justify-content: space-between;
+  }
+  .count { background: var(--surface); border-radius: 10px; padding: 0 8px; color: var(--text); }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 6px 12px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 8px; box-shadow: var(--shadow);
+  }
+  .card > summary { list-style: none; cursor: pointer; padding: 10px 12px; border-radius: 10px; }
+  .card > summary::-webkit-details-marker { display: none; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .id { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .chip { border-radius: 6px; padding: 1px 7px; font-size: 11.5px; font-weight: 600; background: var(--idle-bg); color: var(--muted); white-space: nowrap; }
+  .chip.P1 { background: var(--bad-bg); color: var(--bad); }
+  .chip.P2 { background: var(--risk-bg); color: var(--risk); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.at_risk { background: var(--risk-bg); color: var(--risk); }
+  .chip.breached { background: var(--bad-bg); color: var(--bad); }
+  .chip.flag { background: var(--flag-bg); color: var(--flag); }
+  .subject { margin: 6px 0 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .action { font-weight: 600; margin: 0 0 8px; overflow-wrap: anywhere; }
+  .detail { border-top: 1px solid var(--border); padding: 10px 12px 12px; font-size: 13px; }
+  .detail h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 6px; }
+  .detail h3:first-child { margin-top: 0; }
+  .reasons { margin: 0; padding: 0; list-style: none; }
+  .reasons li { padding: 5px 8px; border-left: 3px solid var(--border); margin-bottom: 5px; }
+  .reasons li.winner { border-left-color: var(--accent); background: var(--surface-2); border-radius: 0 6px 6px 0; }
+  code { font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .why { color: var(--muted); display: block; }
+  .misfiled-note { background: var(--flag-bg); color: var(--flag); border-radius: 6px; padding: 6px 8px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .actions input { max-width: 100%; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 20px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Support Ops Board</h1>
+    <span class="asof" id="asof" aria-live="polite">Loading…</span>
+    <span class="spacer"></span>
+    <label>Evaluate as of (UTC)
+      <input type="datetime-local" id="asof-input" title="Leave empty to use the current time">
+    </label>
+    <button id="clear-asof" title="Go back to the current time">Now</button>
+    <button class="primary" id="reevaluate">Re-evaluate</button>
+  </div>
+  <div class="bar filters">
+    <label>Customer <select id="f-customer"><option value="">All</option></select></label>
+    <label>Priority <select id="f-priority"><option value="">All</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option></select></label>
+    <label>Assignee <select id="f-assignee"><option value="">All</option></select></label>
+    <label><input type="checkbox" id="f-misfiled"> Misfiled only</label>
+    <label>Search <input type="search" id="f-search" placeholder="id or subject"></label>
+    <span class="spacer"></span>
+    <span class="asof" id="summary"></span>
+  </div>
+</header>
+<div id="status" role="status"></div>
+<main id="board"></main>
+<footer>Placements are computed by deterministic rules from ticket facts. Open a card to see every rule that fired. Snooze and follow-up changes are stored in a local state file; the seed data is never modified.</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let board = null;
+const openCards = new Set();
+
+// Build DOM nodes without innerHTML: ticket text is data, never markup.
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (value !== false && value != null) node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child != null && child !== false) node.append(child);
+  }
+  return node;
+}
+
+function fmt(iso) {
+  return iso ? iso.replace("T", " ").replace(/:\d\dZ$/, " UTC") : "not set";
+}
+
+function setStatus(message, isError) {
+  $("status").textContent = message || "";
+  $("status").className = isError ? "error" : "";
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+
+function asOfParam() {
+  const picked = $("asof-input").value;            // "2026-01-15T14:00", read as UTC
+  if (picked) return picked + ":00Z";
+  if (!board || board.clock === "fixed") return null; // first load, or server clock pinned (demo mode)
+  return new Date().toISOString();                 // live: evaluate at the current time
+}
+
+async function load() {
+  try {
+    const now = asOfParam();
+    board = await api("/api/board" + (now ? "?now=" + encodeURIComponent(now) : ""));
+    fillFilters();
+    render();
+    setStatus("");
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+}
+
+function fillSelect(select, values) {
+  const current = select.value;
+  select.replaceChildren(el("option", { value: "" }, "All"), ...values.map((v) => el("option", {}, v)));
+  select.value = values.includes(current) ? current : "";
+}
+
+function fillFilters() {
+  const unique = (key) => [...new Set(board.tickets.map((t) => t[key]).filter(Boolean))].sort();
+  fillSelect($("f-customer"), unique("customer"));
+  fillSelect($("f-assignee"), unique("assignee"));
+}
+
+function visible(ticket) {
+  const search = $("f-search").value.trim().toLowerCase();
+  return (!$("f-customer").value || ticket.customer === $("f-customer").value)
+    && (!$("f-priority").value || ticket.priority === $("f-priority").value)
+    && (!$("f-assignee").value || ticket.assignee === $("f-assignee").value)
+    && (!$("f-misfiled").checked || ticket.misfiled)
+    && (!search || (ticket.id + " " + ticket.subject).toLowerCase().includes(search));
+}
+
+function slaChip(sla) {
+  if (sla.status === "not_applicable") return null;
+  return el("span", { class: "chip " + sla.status, title: sla.due_at ? "Due " + fmt(sla.due_at) : "" }, "SLA: " + sla.summary);
+}
+
+async function change(ticket, action, body) {
+  try {
+    await api(`/api/tickets/${encodeURIComponent(ticket.id)}/${action}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
+    });
+    openCards.add(ticket.id);
+    await load();
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+}
+
+function plusDays(days) {
+  return new Date(new Date(board.now).getTime() + days * 86400000).toISOString();
+}
+
+function actions(ticket) {
+  if (ticket.state === "closed") return null;
+  const when = el("input", { type: "datetime-local", "aria-label": "Follow-up time (UTC)" });
+  return [
+    el("h3", {}, "Plan"),
+    el("div", { class: "actions" },
+      el("button", { onclick: () => change(ticket, "snooze", { until: plusDays(1) }) }, "Snooze 1 day"),
+      el("button", { onclick: () => change(ticket, "snooze", { until: plusDays(3) }) }, "Snooze 3 days"),
+      when,
+      el("button", { onclick: () => when.value
+        ? change(ticket, "follow-up", { at: when.value + ":00Z" })
+        : setStatus("Pick a follow-up time first.", true) }, "Set follow-up"),
+      el("button", { onclick: () => change(ticket, "follow-up", { at: null }) }, "Clear follow-up"),
+      el("button", { onclick: () => change(ticket, "reset"), title: "Drop local changes for this ticket" }, "Reset"),
+    ),
+  ];
+}
+
+function facts(ticket) {
+  const rows = [
+    ["Type", ticket.type.replace("_", " ")], ["State", ticket.state], ["Assignee", ticket.assignee || "unassigned"],
+    ["Marked waiting on", ticket.waiting_on], ["Created", fmt(ticket.created_at)],
+    ["Last customer message", fmt(ticket.last_customer_message_at)],
+    ["Last agent message", fmt(ticket.last_agent_message_at)],
+    ["Follow-up", fmt(ticket.follow_up_at)], ["Draft reply", ticket.has_draft_reply ? "yes" : "no"],
+    ["Nudges sent", String(ticket.nudge_count)],
+  ];
+  if (ticket.escalation) {
+    const e = ticket.escalation;
+    rows.push(["Escalation", `${e.key} (${e.status})`], ["Escalation updated", fmt(e.last_update_at)],
+              ["Update last seen", fmt(e.last_seen_update_at)]);
+  }
+  if (ticket.sla.due_at) rows.push(["SLA due", fmt(ticket.sla.due_at)]);
+  return el("dl", {}, rows.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+}
+
+function card(ticket) {
+  const details = el("details", { class: "card", open: openCards.has(ticket.id) },
+    el("summary", {},
+      el("div", { class: "meta" },
+        el("span", { class: "id" }, ticket.id),
+        el("span", { class: "chip " + ticket.priority }, ticket.priority),
+        el("span", {}, ticket.customer),
+        ticket.misfiled && el("span", { class: "chip flag", title: ticket.misfiled.detail }, "Misfiled"),
+      ),
+      el("p", { class: "subject" }, ticket.subject),
+      el("p", { class: "action" }, ticket.next_action),
+      el("div", { class: "meta" }, slaChip(ticket.sla)),
+    ),
+    el("div", { class: "detail" },
+      el("h3", {}, "Why is this here?"),
+      el("ul", { class: "reasons" }, ticket.reasons.map((reason, index) =>
+        el("li", { class: index === 0 ? "winner" : "" },
+          el("code", {}, reason.rule), index === 0 ? " decides the placement" : " also fired",
+          el("span", { class: "why" }, reason.detail)))),
+      ticket.misfiled && [el("h3", {}, "Misfiled"), el("div", { class: "misfiled-note" }, ticket.misfiled.detail)],
+      el("h3", {}, "Facts"),
+      facts(ticket),
+      actions(ticket),
+    ),
+  );
+  details.addEventListener("toggle", () => details.open ? openCards.add(ticket.id) : openCards.delete(ticket.id));
+  return details;
+}
+
+function render() {
+  if (!board) return;
+  const shown = board.tickets.filter(visible);
+  $("asof").textContent = `As of ${fmt(board.now)}` + (board.clock === "fixed" ? " (clock pinned)" : "");
+  $("summary").textContent =
+    `${shown.length} of ${board.tickets.length} tickets, ${board.counts.act_now} to act on, ${board.misfiled_count} misfiled`;
+  $("board").replaceChildren(...board.buckets.map((bucket) => {
+    const tickets = shown.filter((t) => t.bucket === bucket.id);
+    return el("section", { class: "column " + bucket.id, "aria-label": bucket.title },
+      el("h2", {}, bucket.title, el("span", { class: "count" }, String(tickets.length))),
+      tickets.length ? tickets.map(card) : el("div", { class: "empty" }, "Nothing here."));
+  }));
+}
+
+$("reevaluate").addEventListener("click", load);
+$("clear-asof").addEventListener("click", () => { $("asof-input").value = ""; load(); });
+for (const id of ["f-customer", "f-priority", "f-assignee", "f-misfiled", "f-search"]) {
+  $(id).addEventListener("input", render);
+}
+load();
+</script>
+</body>
+</html>
