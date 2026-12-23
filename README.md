@@ -4,6 +4,10 @@ A local, single-user board for a support engineer that answers one question: **w
 
 > This is a synthetic, independent portfolio project. It is not a product, it is not an implementation for any employer, and it contains no real customer data: every company, person and ticket in `examples/` is fictional.
 
+**[Open the live demo](https://mxml2112.github.io/support-ops-board/)**: a read-only snapshot of the example board, no install needed.
+
+![The board with the example tickets: five columns, SLA chips and misfiled flags](docs/img/board.png)
+
 ## Why it exists
 
 Support work rarely fails because nobody knew the answer. It fails at hand-offs and forgotten follow-ups: the customer replied on a ticket still marked "waiting on customer", engineering posted an update nobody relayed, a snooze had no wake-up date, a promised "I'll check back Thursday" slid into the next week. Helpdesk queues show state; they do not say whose move it is.
@@ -22,6 +26,7 @@ This board derives "whose turn" from facts instead of from the status someone re
 | Time travel | `now` is an input: evaluate the board as of any moment, in the UI, the API or the CLI |
 | Web board | Columns per bucket, SLA chips, filters by customer, priority and assignee, light and dark themes |
 | CLI report | The same evaluation as Markdown or JSON, for a morning summary or a script |
+| Static export | `export-static` writes the board as one read-only HTML file, which is what the live demo is |
 | Pristine seed | Snooze and follow-up changes go to a separate state file; the ticket data is never modified |
 
 ## Quick start
@@ -36,6 +41,9 @@ python -m board serve --port 8790 --data examples/tickets.json --now 2026-01-15T
 # One-off report on the command line
 python -m board evaluate examples/tickets.json --now 2026-01-15T14:00:00Z --format markdown
 python -m board evaluate examples/tickets.json --now 2026-01-15T14:00:00Z --format json
+
+# The board as one read-only HTML file (this is how docs/index.html is built)
+python -m board export-static examples/tickets.json --now 2026-01-15T14:00:00Z --output docs/index.html
 
 # Tests
 python -m unittest discover -s tests -v
@@ -76,6 +84,7 @@ flowchart LR
 | `board/store.py` | Seed reader and atomic state-file writer |
 | `board/server.py` | HTTP routes: `GET /api/board`, `POST /api/tickets/{id}/snooze`, `/follow-up`, `/reset` |
 | `board/report.py` | Markdown rendering |
+| `board/export.py` | Static export: the page with one evaluation embedded |
 | `board/sla_config.json` | SLA targets per type and priority, nudge and closure thresholds |
 
 ## The rules

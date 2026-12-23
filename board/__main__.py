@@ -2,6 +2,7 @@
 
     python -m board serve --port 8790 --data examples/tickets.json
     python -m board evaluate examples/tickets.json --now 2026-01-15T14:00:00Z --format markdown
+    python -m board export-static examples/tickets.json --now 2026-01-15T14:00:00Z --output docs/index.html
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .export import render_static
 from .models import Ticket, TicketError, display_time, parse_time
 from .report import render_markdown
 from .rules import evaluate_board
@@ -48,6 +50,12 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--state", help="also apply overrides from this state file")
     evaluate.add_argument("--sla", help="SLA config file (default: bundled sla_config.json)")
     evaluate.add_argument("--output", help="write the report to this file (UTF-8) instead of stdout")
+
+    export = commands.add_parser("export-static", help="write the board as one read-only HTML file")
+    export.add_argument("data", help="tickets file")
+    export.add_argument("--now", type=_timestamp, help="evaluate as of this time (default: current time)")
+    export.add_argument("--sla", help="SLA config file (default: bundled sla_config.json)")
+    export.add_argument("--output", required=True, help="HTML file to write")
     return parser
 
 
@@ -85,10 +93,22 @@ def _evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _export_static(args: argparse.Namespace) -> int:
+    tickets = [Ticket.from_dict(record) for record in load_seed(args.data)]
+    now = args.now or datetime.now(timezone.utc)
+    board = evaluate_board(tickets, now, load_policy(args.sla))
+    target = Path(args.output)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_static(board.to_dict()), encoding="utf-8", newline="\n")
+    print(f"Wrote {target} ({len(tickets)} tickets, as of {display_time(now)})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return _serve(args) if args.command == "serve" else _evaluate(args)
+        handlers = {"serve": _serve, "evaluate": _evaluate, "export-static": _export_static}
+        return handlers[args.command](args)
     except (StoreError, TicketError, PolicyError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

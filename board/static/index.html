@@ -121,9 +121,12 @@
 <main id="board"></main>
 <footer>Placements are computed by deterministic rules from ticket facts. Open a card to see every rule that fired. Snooze and follow-up changes are stored in a local state file; the seed data is never modified.</footer>
 
+<!--BOARD_SNAPSHOT-->
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
+// Set only by `python -m board export-static`: a read-only page with the evaluation baked in.
+const SNAPSHOT = window.BOARD_SNAPSHOT || null;
 let board = null;
 const openCards = new Set();
 
@@ -165,6 +168,12 @@ function asOfParam() {
 }
 
 async function load() {
+  if (SNAPSHOT) {
+    board = SNAPSHOT;
+    fillFilters();
+    render();
+    return;
+  }
   try {
     const now = asOfParam();
     board = await api("/api/board" + (now ? "?now=" + encodeURIComponent(now) : ""));
@@ -220,6 +229,10 @@ function plusDays(days) {
 
 function actions(ticket) {
   if (ticket.state === "closed") return null;
+  if (SNAPSHOT) {
+    return [el("h3", {}, "Plan"),
+      el("div", { class: "why" }, "Snooze and follow-up need the local server. This page is a read-only snapshot.")];
+  }
   const when = el("input", { type: "datetime-local", "aria-label": "Follow-up time (UTC)" });
   return [
     el("h3", {}, "Plan"),
@@ -286,7 +299,7 @@ function card(ticket) {
 function render() {
   if (!board) return;
   const shown = board.tickets.filter(visible);
-  $("asof").textContent = `As of ${fmt(board.now)}` + (board.clock === "fixed" ? " (clock pinned)" : "");
+  $("asof").textContent = `As of ${fmt(board.now)}` + (SNAPSHOT ? " (read-only snapshot)" : board.clock === "fixed" ? " (clock pinned)" : "");
   $("summary").textContent =
     `${shown.length} of ${board.tickets.length} tickets, ${board.counts.act_now} to act on, ${board.misfiled_count} misfiled`;
   $("board").replaceChildren(...board.buckets.map((bucket) => {
@@ -297,6 +310,12 @@ function render() {
   }));
 }
 
+if (SNAPSHOT) {
+  for (const id of ["asof-input", "clear-asof", "reevaluate"]) {
+    const node = $(id);
+    (node.closest("label") || node).style.display = "none";
+  }
+}
 $("reevaluate").addEventListener("click", load);
 $("clear-asof").addEventListener("click", () => { $("asof-input").value = ""; load(); });
 for (const id of ["f-customer", "f-priority", "f-assignee", "f-misfiled", "f-search"]) {
