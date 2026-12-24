@@ -60,13 +60,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _serve(args: argparse.Namespace) -> int:
-    from .server import make_server  # imported late so `evaluate` never touches the HTTP stack
+    from .server import LOOPBACK_HOSTS, make_server  # imported late so `evaluate` never touches the HTTP stack
 
     store = TicketStore(args.data, args.state)
     store.tickets()  # fail fast on a bad seed
     server = make_server(store, load_policy(args.sla), host=args.host, port=args.port, fixed_now=args.now)
     host, port = server.server_address[:2]
     print(f"Support Ops Board on http://{host}:{port}/  (data: {store.seed_path}, state: {store.state_path})")
+    if host not in LOOPBACK_HOSTS:
+        print(f"warning: {host} is not loopback. The board has no authentication; anyone who can "
+              "reach this port can read the tickets and change snoozes.", file=sys.stderr)
     if args.now:
         print(f"Clock pinned to {display_time(args.now)}")
     try:
