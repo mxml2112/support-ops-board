@@ -187,6 +187,30 @@ class Engine(unittest.TestCase):
         payload = board.to_dict()
         self.assertEqual(payload["now"], "2026-01-15T14:00:00Z")
         self.assertEqual(payload["tickets"][0]["sla"]["status"], "breached")
+        self.assertEqual(payload["skipped"], [])
+
+    def test_looking_back_leaves_out_tickets_with_later_facts(self):
+        tickets = [
+            make_ticket(id="old", last_agent_message_at=ago(days=20)),
+            make_ticket(id="answered-since"),  # our reply is from one hour ago
+            make_ticket(id="not-created-yet", created_at=ago(days=2), last_customer_message_at=ago(days=2),
+                        last_agent_message_at=None),
+            make_ticket(id="planned", last_agent_message_at=ago(days=20), follow_up_at=ahead(days=3)),
+        ]
+        board = evaluate_board(tickets, NOW - timedelta(days=10), POLICY)
+        self.assertEqual(sorted(e.ticket.id for e in board.tickets), ["old", "planned"])
+        self.assertEqual({s.ticket.id: s.future_facts for s in board.skipped}, {
+            "answered-since": ("last_agent_message_at",),
+            "not-created-yet": ("created_at", "last_customer_message_at"),
+        })
+        self.assertEqual(sum(board.counts().values()), 2)
+
+    def test_an_escalation_update_from_the_future_also_leaves_the_ticket_out(self):
+        ticket = make_ticket(last_agent_message_at=ago(days=20), escalation=escalation(updated=ago(days=1)))
+        board = evaluate_board([ticket], NOW - timedelta(days=10), POLICY)
+        self.assertEqual(board.tickets, ())
+        self.assertEqual(board.skipped[0].future_facts,
+                         ("escalation.last_update_at", "escalation.last_seen_update_at"))
 
 
 if __name__ == "__main__":

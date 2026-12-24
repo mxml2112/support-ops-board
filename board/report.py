@@ -44,4 +44,15 @@ def render_markdown(board: BoardEvaluation) -> str:
     else:
         lines.append("_None._")
     lines.append("")
+
+    if board.skipped:
+        lines += [
+            f"## Not evaluated ({len(board.skipped)})",
+            "",
+            "These tickets have facts dated after the evaluation time, so their state back then is unknown:",
+            "",
+        ]
+        for skipped in board.skipped:
+            lines.append(f"- **{skipped.ticket.id}** ({skipped.ticket.customer}): {', '.join(skipped.future_facts)}")
+        lines.append("")
     return "\n".join(lines)

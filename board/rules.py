@@ -413,10 +413,41 @@ def _sort_key(evaluation: TicketEvaluation) -> tuple:
     return (ticket.priority, ticket.created_at, ticket.id)
 
 
+def facts_after(ticket: Ticket, now: datetime) -> list[str]:
+    """Names of the facts on ``ticket`` that are dated after ``now``.
+
+    The data holds the latest facts, not their history. Looking at the board as
+    of an earlier time, a ticket whose last message is still in the future
+    cannot be placed: we do not know what it looked like back then.
+    ``follow_up_at`` is a plan, not a fact, so it is allowed to be ahead.
+    """
+    facts = {
+        "created_at": ticket.created_at,
+        "last_customer_message_at": ticket.last_customer_message_at,
+        "last_agent_message_at": ticket.last_agent_message_at,
+    }
+    if ticket.escalation:
+        facts["escalation.last_update_at"] = ticket.escalation.last_update_at
+        facts["escalation.last_seen_update_at"] = ticket.escalation.last_seen_update_at
+    return [name for name, value in facts.items() if value is not None and value > now]
+
+
+@dataclass(frozen=True)
+class Skipped:
+    """A ticket left off the board because some of its facts are dated after ``now``."""
+
+    ticket: Ticket
+    future_facts: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.ticket.id, "customer": self.ticket.customer, "future_facts": list(self.future_facts)}
+
+
 @dataclass(frozen=True)
 class BoardEvaluation:
     now: datetime
     tickets: tuple[TicketEvaluation, ...]
+    skipped: tuple[Skipped, ...] = ()
 
     def in_bucket(self, bucket: str) -> list[TicketEvaluation]:
         return [evaluation for evaluation in self.tickets if evaluation.bucket == bucket]
@@ -434,11 +465,21 @@ class BoardEvaluation:
             "misfiled_count": len(self.misfiled()),
             "buckets": [{"id": bucket, "title": BUCKET_TITLES[bucket]} for bucket in BUCKETS],
             "tickets": [evaluation.to_dict() for evaluation in self.tickets],
+            "skipped": [skipped.to_dict() for skipped in self.skipped],
         }
 
 
 def evaluate_board(tickets: Iterable[Ticket], now: datetime, policy: Policy) -> BoardEvaluation:
-    """Evaluate all tickets as of ``now``; ordered by bucket, then urgency within the bucket."""
-    evaluations = [evaluate_ticket(ticket, now, policy) for ticket in tickets]
+    """Evaluate all tickets as of ``now``; ordered by bucket, then urgency within the bucket.
+
+    Tickets with facts dated after ``now`` are returned in ``skipped`` instead of being placed.
+    """
+    evaluations, skipped = [], []
+    for ticket in tickets:
+        future = facts_after(ticket, now)
+        if future:
+            skipped.append(Skipped(ticket, tuple(future)))
+        else:
+            evaluations.append(evaluate_ticket(ticket, now, policy))
     evaluations.sort(key=lambda evaluation: (BUCKETS.index(evaluation.bucket), _sort_key(evaluation)))
-    return BoardEvaluation(now=now, tickets=tuple(evaluations))
+    return BoardEvaluation(now=now, tickets=tuple(evaluations), skipped=tuple(skipped))

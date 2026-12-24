@@ -38,6 +38,13 @@ class Cli(unittest.TestCase):
         self.assertIn("| SUP-1003 | P3 | MXML Calvin Company | Reply to customer: last message 5h ago, unanswered |", out)
         self.assertIn("## Misfiled (6)", out)
 
+    def test_report_for_an_earlier_time_lists_what_it_left_out(self):
+        code, out, _ = run("evaluate", str(SEED), "--now", "2026-01-05T09:00:00Z")
+        self.assertEqual(code, 0)
+        self.assertIn("## Not evaluated (", out)
+        self.assertNotIn("| SUP-1026 |", out)  # created on 14 Jan
+        self.assertIn("- **SUP-1026** (MXML Popeye Company): created_at", out)
+
     def test_committed_sample_matches_the_engine(self):
         """examples/sample-evaluation.md must be regenerated whenever rules or data change."""
         _, out, _ = run("evaluate", str(SEED), "--now", AS_OF)

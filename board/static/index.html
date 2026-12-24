@@ -301,7 +301,8 @@ function render() {
   const shown = board.tickets.filter(visible);
   $("asof").textContent = `As of ${fmt(board.now)}` + (SNAPSHOT ? " (read-only snapshot)" : board.clock === "fixed" ? " (clock pinned)" : "");
   $("summary").textContent =
-    `${shown.length} of ${board.tickets.length} tickets, ${board.counts.act_now} to act on, ${board.misfiled_count} misfiled`;
+    `${shown.length} of ${board.tickets.length} tickets, ${board.counts.act_now} to act on, ${board.misfiled_count} misfiled` +
+    (board.skipped && board.skipped.length ? `, ${board.skipped.length} left out (dated after this time)` : "");
   $("board").replaceChildren(...board.buckets.map((bucket) => {
     const tickets = shown.filter((t) => t.bucket === bucket.id);
     return el("section", { class: "column " + bucket.id, "aria-label": bucket.title },
