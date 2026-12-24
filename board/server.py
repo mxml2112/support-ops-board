@@ -92,6 +92,7 @@ def make_handler(
                 raise ApiError(HTTPStatus.BAD_REQUEST, "invalid Content-Length") from None
             if length > MAX_BODY_BYTES:
                 raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "request body too large")
+            self._body_consumed = True
             try:
                 data = json.loads(self.rfile.read(length) or b"{}")
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -109,7 +110,23 @@ def make_handler(
                 raise ApiError(HTTPStatus.BAD_REQUEST, f"'{field}' is required (ISO 8601 timestamp)")
             return parsed
 
+        def _drain(self) -> None:
+            """Read a request body nobody consumed before answering.
+
+            Closing a socket with unread bytes makes Windows reset the connection,
+            and the client then sees an aborted connection instead of the error.
+            """
+            if self._body_consumed:
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if 0 < length <= MAX_BODY_BYTES:
+                self.rfile.read(length)
+
         def _dispatch(self, method: str) -> None:
+            self._body_consumed = False
             try:
                 self._check_host()
                 url = urlsplit(self.path)
@@ -119,6 +136,7 @@ def make_handler(
                 else:
                     self._post(parts)
             except ApiError as exc:
+                self._drain()
                 self._json({"error": exc.message}, exc.status)
             except UnknownTicket as exc:
                 self._json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
