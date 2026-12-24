@@ -14,20 +14,11 @@ Support work rarely fails because nobody knew the answer. It fails at hand-offs 
 
 This board derives "whose turn" from facts instead of from the status someone remembered to set, and it explains every placement so the answer can be trusted or challenged.
 
-## Features
+## What it does
 
-| Feature | What it does |
-| --- | --- |
-| Whose-turn engine | Places each ticket in `act_now`, `waiting_customer`, `waiting_engineering`, `scheduled` or `done` |
-| Next action | One concrete sentence per ticket, e.g. "Reply to customer: last message 5h ago, unanswered" |
-| Explainable placement | Every rule that fired is listed; the first by precedence decides, the rest are supporting reasons |
-| SLA state | First-response and next-update targets by type and priority, with time remaining, at-risk and breached |
-| Misfiled detection | Flags tickets whose manual `waiting_on` flag contradicts the facts |
-| Time travel | `now` is an input: evaluate the board as of any moment, in the UI, the API or the CLI |
-| Web board | Columns per bucket, SLA chips, filters by customer, priority and assignee, light and dark themes |
-| CLI report | The same evaluation as Markdown or JSON, for a morning summary or a script |
-| Static export | `export-static` writes the board as one read-only HTML file, which is what the live demo is |
-| Pristine seed | Snooze and follow-up changes go to a separate state file; the ticket data is never modified |
+Each ticket lands in one of five buckets (`act_now`, `waiting_customer`, `waiting_engineering`, `scheduled`, `done`) with one concrete next action, such as "Reply to customer: last message 5h ago, unanswered", and the list of rules that fired. Next to that it shows the running SLA clock and flags tickets whose manual "waiting on" flag contradicts the facts.
+
+The same evaluation is available as a web board, as a Markdown or JSON report on the command line, and as a single read-only HTML file, which is what the live demo is. The clock is an input, so the board can be evaluated as of another moment.
 
 ## Quick start
 
@@ -64,7 +55,7 @@ flowchart LR
         sla["sla.py<br/>SLA clocks"]
         rules["rules.py<br/>pure rules + precedence"]
         server["server.py<br/>http.server, JSON API"]
-        cli["__main__.py<br/>serve / evaluate"]
+        cli["__main__.py<br/>serve / evaluate / export-static"]
         store --> rules
         sla --> rules
         rules --> server
@@ -136,6 +127,7 @@ The bucket never depends on the manual flag. The flag is only checked, never tru
 
 ## Limitations
 
+- Looking back in time is limited. The data holds the latest facts, not their history, so a board evaluated as of an earlier moment leaves out every ticket that has a message or an update after that moment, and lists them as not evaluated. Looking ahead ("what will be due on Monday?") works on all tickets.
 - SLA targets are calendar time (24x7). Business hours, holidays and per-customer contracts are not modelled.
 - Tickets come from a JSON file. There is no connector to a helpdesk or an issue tracker; an importer would have to map their fields to the facts listed in `board/models.py`.
 - It is a single-user tool: no authentication, no multi-user state, no audit trail. Do not expose it beyond localhost.
